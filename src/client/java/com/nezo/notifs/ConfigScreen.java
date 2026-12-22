@@ -1,17 +1,27 @@
 package com.nezo.notifs;
 
 import java.util.function.Consumer;
+import java.util.function.IntConsumer;
+import java.util.function.Supplier;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 
 public class ConfigScreen extends Screen {
+	private static final String[] TABS = {"Style", "Messages", "Effects"};
+	// name, normal, $1M+, background
+	private static final String[][] THEMES = {
+			{"Money", "4DFF88", "FFC83D", "101418"}, {"Donut", "4AA8FF", "FF8AD0", "0D1B3A"},
+			{"Sunset", "FF7A59", "FFD166", "2A1030"}, {"Void", "B06CFF", "FF4D6D", "07040F"}};
 	private final Screen parent;
+	private int tab = 0;
 
 	public ConfigScreen(Screen parent) {
-		super(Component.literal("Nezo'sNotifs Settings"));
+		super(Component.literal("✦ NEZO'S NOTIFS ✦"));
 		this.parent = parent;
 	}
 
@@ -19,39 +29,88 @@ public class ConfigScreen extends Screen {
 	protected void init() {
 		Config c = NezosNotifs.config;
 		int left = width / 2 - 155;
-		row("Sell", c.sell, left, 40);
-		row("Pay", c.pay, left, 64);
-		row("Auction", c.auction, left, 88);
+		for (int i = 0; i < 3; i++) {
+			int index = i;
+			Button b = button(left + i * 105, 28, 100, () -> TABS[index], () -> {
+				tab = index;
+				rebuildWidgets();
+			});
+			b.active = tab != i;
+		}
 
-		box(left, 126, 100, c.color, v -> c.color = v);
-		box(left + 105, 126, 100, c.bigColor, v -> c.bigColor = v);
-		box(left + 210, 126, 100, c.background, v -> c.background = v);
+		if (tab == 0) {
+			slider(left, 56, "Size", "%", 50, 150, c.size, v -> c.size = v);
+			slider(left + 160, 56, "Card time", "s", 2, 10, c.seconds, v -> c.seconds = v);
+			slider(left, 80, "Volume", "%", 0, 100, c.volume, v -> c.volume = v);
+			button(left + 160, 80, 150, () -> "Side: " + (c.leftSide ? "Left" : "Right"), () -> c.leftSide = !c.leftSide);
+			for (int i = 0; i < THEMES.length; i++) {
+				String[] theme = THEMES[i];
+				button(left + i * 79, 116, 73, () -> theme[0], () -> {
+					c.color = theme[1];
+					c.bigColor = theme[2];
+					c.background = theme[3];
+					rebuildWidgets();
+					NezosNotifs.instance.test();
+				});
+			}
+			box(left, 154, 100, c.color, v -> c.color = v);
+			box(left + 105, 154, 100, c.bigColor, v -> c.bigColor = v);
+			box(left + 210, 154, 100, c.background, v -> c.background = v);
+		} else if (tab == 1) {
+			row("Sell", c.sell, left, 70);
+			row("Pay", c.pay, left, 96);
+			row("Auction", c.auction, left, 122);
+		} else {
+			button(left, 70, 150, () -> "Donut rain $1M+: " + onOff(c.rain), () -> c.rain = !c.rain);
+			button(left, 96, 150, () -> "Slots over $5M: " + onOff(c.slots), () -> c.slots = !c.slots);
+			button(left, 122, 150, () -> "Black hole over $100M: " + onOff(c.blackHole), () -> c.blackHole = !c.blackHole);
+			button(left + 160, 70, 150, () -> "▶ Preview rain", () -> NezosNotifs.instance.pretendPay("1m"));
+			button(left + 160, 96, 150, () -> "▶ Preview slots", () -> NezosNotifs.instance.pretendPay("25m"));
+			button(left + 160, 122, 150, () -> "▶ Preview black hole", () -> NezosNotifs.instance.pretendPay("500m"));
+		}
 
-		addRenderableWidget(Button.builder(Component.literal("Size: " + c.size + "%"), b -> {
-			c.size = c.size >= 150 ? 50 : c.size + 25;
-			b.setMessage(Component.literal("Size: " + c.size + "%"));
-		}).bounds(left, 154, 100, 20).build());
-		addRenderableWidget(Button.builder(Component.literal("Test"), b -> NezosNotifs.instance.test())
-				.bounds(left + 105, 154, 100, 20).build());
-		addRenderableWidget(Button.builder(Component.literal("Reset"), b -> {
+		button(left, 196, 100, () -> "Test cards", () -> NezosNotifs.instance.test());
+		button(left + 105, 196, 100, () -> "Reset all", () -> {
 			NezosNotifs.config = new Config();
 			rebuildWidgets();
-		}).bounds(left + 210, 154, 100, 20).build());
-		addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose())
-				.bounds(width / 2 - 75, 182, 150, 20).build());
+		});
+		button(left + 210, 196, 100, () -> "Done", this::onClose);
+	}
+
+	private static String onOff(boolean on) {
+		return on ? "ON" : "OFF";
+	}
+
+	private Button button(int x, int y, int w, Supplier<String> label, Runnable action) {
+		return addRenderableWidget(Button.builder(Component.literal(label.get()), b -> {
+			action.run();
+			b.setMessage(Component.literal(label.get()));
+		}).bounds(x, y, w, 20).build());
+	}
+
+	private void slider(int x, int y, String name, String unit, int min, int max, int start, IntConsumer save) {
+		addRenderableWidget(new AbstractSliderButton(x, y, 150, 20,
+				Component.literal(name + ": " + start + unit), (start - min) / (double) (max - min)) {
+			private int current() {
+				return min + (int) Math.round(value * (max - min));
+			}
+
+			@Override
+			protected void updateMessage() {
+				setMessage(Component.literal(name + ": " + current() + unit));
+			}
+
+			@Override
+			protected void applyValue() {
+				save.accept(current());
+			}
+		});
 	}
 
 	private void row(String name, Config.Entry entry, int left, int y) {
-		addRenderableWidget(Button.builder(label(name, entry), b -> {
-			entry.enabled = !entry.enabled;
-			b.setMessage(label(name, entry));
-		}).bounds(left, y, 80, 20).build());
+		button(left, y, 80, () -> name + ": " + onOff(entry.enabled), () -> entry.enabled = !entry.enabled);
 		box(left + 85, y, 90, entry.title, v -> entry.title = v);
 		box(left + 180, y, 130, entry.detail, v -> entry.detail = v);
-	}
-
-	private static Component label(String name, Config.Entry entry) {
-		return Component.literal(name + ": " + (entry.enabled ? "ON" : "OFF"));
 	}
 
 	private void box(int x, int y, int w, String value, Consumer<String> save) {
@@ -63,16 +122,45 @@ public class ConfigScreen extends Screen {
 	}
 
 	@Override
+	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float delta) {
+		long now = System.currentTimeMillis();
+		g.fillGradient(0, 0, width, height, 0xF0081028, 0xF0240A3C);
+		for (int i = 0; i < 16; i++) { // drifting donuts
+			int size = 12 + i % 4 * 5;
+			int x = i * 97 % Math.max(1, width);
+			int y = (int) ((now / (30 + i % 5 * 8) + i * 53) % (height + 40)) - 30;
+			g.blit(RenderPipelines.GUI_TEXTURED, NezosNotifs.DONUT, x, y, 0f, 0f, size, size, 128, 128, 128, 128);
+		}
+		g.fill(width / 2 - 165, 4, width / 2 + 165, 222, 0xC0000000);
+	}
+
+	@Override
 	public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
 		super.render(g, mouseX, mouseY, delta);
 		int left = width / 2 - 155;
-		g.drawCenteredString(font, title, width / 2, 10, 0xFFFFFFFF);
-		g.drawString(font, "Title", left + 85, 29, 0xFFAAAAAA);
-		g.drawString(font, "Message: {player} {item} {amount}", left + 180, 29, 0xFFAAAAAA);
-		g.drawString(font, "Color", left, 115, Config.color(NezosNotifs.config.color));
-		g.drawString(font, "$1M+ color", left + 105, 115, Config.color(NezosNotifs.config.bigColor));
-		g.drawString(font, "Background", left + 210, 115, 0xFFAAAAAA);
-		NezosNotifs.instance.render(g); // draw test cards on top of the blurred menu
+		String name = title.getString();
+		int x = width / 2 - font.width(name) / 2;
+		long now = System.currentTimeMillis();
+		for (int i = 0; i < name.length(); i++) { // rainbow wave title
+			String letter = name.substring(i, i + 1);
+			int color = 0xFF000000 | java.awt.Color.HSBtoRGB((now % 3000) / 3000f + i * 0.05f, 0.6f, 1f);
+			g.drawString(font, letter, x, 12 + (int) Math.round(Math.sin(now / 200.0 + i * 0.6) * 2), color);
+			x += font.width(letter);
+		}
+		Config c = NezosNotifs.config;
+		if (tab == 0) {
+			g.drawString(font, "Themes", left, 105, 0xFFAAAAAA);
+			g.drawString(font, "Color", left, 143, Config.color(c.color));
+			g.drawString(font, "$1M+ color", left + 105, 143, Config.color(c.bigColor));
+			g.drawString(font, "Background", left + 210, 143, 0xFFAAAAAA);
+		} else if (tab == 1) {
+			g.drawString(font, "Title", left + 85, 58, 0xFFAAAAAA);
+			g.drawString(font, "Message", left + 180, 58, 0xFFAAAAAA);
+			g.drawString(font, "Use {player} {item} {amount}", left, 150, 0xFF888888);
+		} else {
+			g.drawString(font, "Effects only play for /pay. Try /paytest 500m", left, 154, 0xFF888888);
+		}
+		NezosNotifs.instance.render(g); // cards and effects preview on top
 	}
 
 	@Override

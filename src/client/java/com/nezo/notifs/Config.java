@@ -19,7 +19,8 @@ public class Config {
 		}
 	}
 
-	int size = 100;
+	int size = 100, seconds = 5, volume = 100;
+	boolean leftSide = false, rain = true, slots = true, blackHole = true;
 	String color = "4DFF88", bigColor = "FFC83D", background = "101418";
 	Entry sell = new Entry("SOLD", "/sell");
 	Entry pay = new Entry("PAYMENT", "from {player}");
