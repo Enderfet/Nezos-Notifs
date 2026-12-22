@@ -6,11 +6,13 @@
 	"description": "Cool notifications when you earn money on DonutSMP.",
 	"authors": ["Nezo"],
 	"environment": "client",
-	"entrypoints": { "client": ["com.nezo.notifs.NezosNotifs"] },
+	"icon": "assets/nezosnotifs/icon.png",
+	"entrypoints": { "client": ["com.nezo.notifs.NezosNotifs"], "modmenu": ["com.nezo.notifs.ModMenuIntegration"] },
 	"depends": {
 		"fabricloader": ">=0.18.0",
 		"minecraft": "1.21.11",
 		"java": ">=21",
 		"fabric-api": "*"
-	}
+	},
+	"suggests": { "modmenu": "*" }
 }
