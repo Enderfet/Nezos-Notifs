@@ -49,6 +49,12 @@ public class NezosNotifs implements ClientModInitializer {
 					return 1;
 				})));
 
+		ClientCommandRegistrationCallback.EVENT.register((dispatcher, access) ->
+				dispatcher.register(ClientCommandManager.literal("nnskip").executes(context -> {
+					skipEffect();
+					return 1;
+				})));
+
 		// /paytest 500m previews a payment of any size (nothing is really paid)
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, access) ->
 				dispatcher.register(ClientCommandManager.literal("paytest")
@@ -58,6 +64,10 @@ public class NezosNotifs implements ClientModInitializer {
 							}
 							return 1;
 						}))));
+	}
+
+	void skipEffect() {
+		effects.stop();
 	}
 
 	boolean pretendPay(String amount) {

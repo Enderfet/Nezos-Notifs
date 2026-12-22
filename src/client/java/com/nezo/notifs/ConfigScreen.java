@@ -61,12 +61,12 @@ public class ConfigScreen extends Screen {
 			row("Pay", c.pay, left, 96);
 			row("Auction", c.auction, left, 122);
 		} else {
-			button(left, 70, 150, () -> "Donut rain $1M+: " + onOff(c.rain), () -> c.rain = !c.rain);
-			button(left, 96, 150, () -> "Slots over $5M: " + onOff(c.slots), () -> c.slots = !c.slots);
-			button(left, 122, 150, () -> "Black hole over $100M: " + onOff(c.blackHole), () -> c.blackHole = !c.blackHole);
-			button(left + 160, 70, 150, () -> "▶ Preview rain", () -> NezosNotifs.instance.pretendPay("1m"));
-			button(left + 160, 96, 150, () -> "▶ Preview slots", () -> NezosNotifs.instance.pretendPay("25m"));
-			button(left + 160, 122, 150, () -> "▶ Preview black hole", () -> NezosNotifs.instance.pretendPay("500m"));
+			effect("Donut rain", left, 56, () -> c.rain, () -> c.rain = !c.rain, c.rainAt, v -> c.rainAt = v);
+			effect("Slots", left, 80, () -> c.slots, () -> c.slots = !c.slots, c.slotsAt, v -> c.slotsAt = v);
+			effect("Black hole", left, 104, () -> c.blackHole, () -> c.blackHole = !c.blackHole, c.holeAt, v -> c.holeAt = v);
+			effect("Cutscene", left, 128, () -> c.cutscene, () -> c.cutscene = !c.cutscene, c.cutsceneAt, v -> c.cutsceneAt = v);
+			button(left, 164, 100, () -> "Shake: " + onOff(c.shake), () -> c.shake = !c.shake);
+			box(left + 105, 164, 205, c.attackName, v -> c.attackName = v);
 		}
 
 		button(left, 196, 100, () -> "Test cards", () -> NezosNotifs.instance.test());
@@ -75,6 +75,15 @@ public class ConfigScreen extends Screen {
 			rebuildWidgets();
 		});
 		button(left + 210, 196, 100, () -> "Done", this::onClose);
+	}
+
+	private void effect(String name, int left, int y, Supplier<Boolean> on, Runnable toggle, String at, Consumer<String> save) {
+		button(left, y, 130, () -> name + ": " + onOff(on.get()), toggle);
+		EditBox box = new EditBox(font, left + 135, y, 80, 20, Component.empty());
+		box.setValue(at);
+		box.setResponder(save);
+		addRenderableWidget(box);
+		button(left + 220, y, 90, () -> "▶ Preview", () -> NezosNotifs.instance.pretendPay(box.getValue()));
 	}
 
 	private static String onOff(boolean on) {
@@ -158,7 +167,7 @@ public class ConfigScreen extends Screen {
 			g.drawString(font, "Message", left + 180, 58, 0xFFAAAAAA);
 			g.drawString(font, "Use {player} {item} {amount}", left, 150, 0xFF888888);
 		} else {
-			g.drawString(font, "Effects only play for /pay. Try /paytest 500m", left, 154, 0xFF888888);
+			g.drawString(font, "Minimum /pay amount per effect. Attack name below.", left, 152, 0xFF888888);
 		}
 		NezosNotifs.instance.render(g); // cards and effects preview on top
 	}

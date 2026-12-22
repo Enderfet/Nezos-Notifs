@@ -20,7 +20,9 @@ public class Config {
 	}
 
 	int size = 100, seconds = 5, volume = 100;
-	boolean leftSide = false, rain = true, slots = true, blackHole = true;
+	boolean leftSide = false, rain = true, slots = true, blackHole = true, cutscene = true, shake = true;
+	String rainAt = "1m", slotsAt = "5m", holeAt = "100m", cutsceneAt = "1b";
+	String attackName = "BILLION DONUT IMPACT";
 	String color = "4DFF88", bigColor = "FFC83D", background = "101418";
 	Entry sell = new Entry("SOLD", "/sell");
 	Entry pay = new Entry("PAYMENT", "from {player}");
@@ -32,6 +34,12 @@ public class Config {
 			case PAY -> pay;
 			case AUCTION -> auction;
 		};
+	}
+
+	/** "5m" to 5000000; an unreadable amount never triggers. */
+	static double amount(String text) {
+		Money money = Money.parse("$" + text.trim());
+		return money == null ? Double.MAX_VALUE : money.value();
 	}
 
 	/** "RRGGBB" to a solid color; white while the text is still being typed. */

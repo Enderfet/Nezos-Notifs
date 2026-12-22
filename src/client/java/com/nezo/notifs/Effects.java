@@ -8,12 +8,13 @@ import net.minecraft.sounds.SoundEvents;
 
 /** Big payment effects. Over $100M: black hole. Over $5M: slot machine. $1M+: donut rain. */
 class Effects {
-	private enum Kind { NONE, RAIN, SLOTS, HOLE }
+	private enum Kind { NONE, RAIN, SLOTS, HOLE, CUTSCENE }
 
 	private Kind kind = Kind.NONE;
 	private long start;
 	private String amount = "";
 	private int stopped;
+	private String player = "";
 
 	void stop() {
 		kind = Kind.NONE;
@@ -22,15 +23,17 @@ class Effects {
 	void start(Money money) {
 		Config c = NezosNotifs.config;
 		double v = money.value();
-		Kind next = v > 100_000_000 && c.blackHole ? Kind.HOLE
-				: v > 5_000_000 && c.slots ? Kind.SLOTS
-				: v >= 1_000_000 && c.rain ? Kind.RAIN : Kind.NONE;
+		Kind next = c.cutscene && v >= Config.amount(c.cutsceneAt) ? Kind.CUTSCENE
+				: c.blackHole && v >= Config.amount(c.holeAt) ? Kind.HOLE
+				: c.slots && v >= Config.amount(c.slotsAt) ? Kind.SLOTS
+				: c.rain && v >= Config.amount(c.rainAt) ? Kind.RAIN : Kind.NONE;
 		// a smaller payment never cuts off a bigger effect
 		if (next == Kind.NONE || (next.ordinal() < kind.ordinal() && age() < length())) return;
 		kind = next;
 		start = System.currentTimeMillis();
 		amount = money.amount();
 		stopped = 0;
+		player = money.player();
 		if (kind == Kind.HOLE) NezosNotifs.sound(SoundEvents.END_PORTAL_SPAWN, 0.8f, 0.8f);
 	}
 
@@ -39,18 +42,21 @@ class Effects {
 	}
 
 	private long length() {
-		return kind == Kind.HOLE ? 6000 : kind == Kind.SLOTS ? 4500 : 3000;
+		return kind == Kind.CUTSCENE ? Cutscene.LENGTH : kind == Kind.HOLE ? 6000 : kind == Kind.SLOTS ? 4500 : 3000;
 	}
 
 	void render(GuiGraphics g) {
 		long age = age();
 		if (kind == Kind.NONE || age >= length()) return;
-		if (kind == Kind.RAIN) rain(g, age);
+		if (kind == Kind.CUTSCENE) {
+			// stopped counts which cutscene sounds have played
+			stopped = Cutscene.render(g, age, stopped, player, amount);
+		} else if (kind == Kind.RAIN) rain(g, age);
 		else if (kind == Kind.SLOTS) slots(g, age);
 		else hole(g, age);
 	}
 
-	private static void donut(GuiGraphics g, float x, float y, float size, float angle) {
+	static void donut(GuiGraphics g, float x, float y, float size, float angle) {
 		int s = Math.round(size);
 		if (s < 1) return;
 		g.pose().pushMatrix();
