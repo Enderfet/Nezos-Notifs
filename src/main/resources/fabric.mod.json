@@ -1,0 +1,16 @@
+{
+	"schemaVersion": 1,
+	"id": "nezosnotifs",
+	"version": "${version}",
+	"name": "Nezo'sNotifs",
+	"description": "Cool notifications when you earn money on DonutSMP.",
+	"authors": ["Nezo"],
+	"environment": "client",
+	"entrypoints": { "client": ["com.nezo.notifs.NezosNotifs"] },
+	"depends": {
+		"fabricloader": ">=0.18.0",
+		"minecraft": "1.21.11",
+		"java": ">=21",
+		"fabric-api": "*"
+	}
+}
